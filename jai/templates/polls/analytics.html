@@ -1,0 +1,87 @@
+{% extends "todo/base.html" %}
+{% block title %}Analytics Dashboard{% endblock %}
+{% block content %}
+<div class="container">
+    <h2 class="mb-4">📊 Task Analytics</h2>
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <canvas id="completionChart" width="400" height="200"></canvas>
+        </div>
+        <div class="col-md-6 mb-4">
+            <canvas id="priorityChart" width="400" height="200"></canvas>
+        </div>
+        <div class="col-md-12 mb-4">
+            <canvas id="categoryChart" width="600" height="300"></canvas>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    fetch('/polls/analytics/data/')
+        .then(response => response.json())
+        .then(data => {
+            // Completion Chart (Doughnut)
+            new Chart(document.getElementById('completionChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Completed', 'Pending'],
+                    datasets: [{ 
+                        data: [data.completed, data.pending], 
+                        backgroundColor: ['#28a745', '#ffc107'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        title: { display: true, text: 'Task Completion Status' }
+                    }
+                }
+            });
+            
+            // Priority Chart (Bar)
+            new Chart(document.getElementById('priorityChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['High', 'Medium', 'Low'],
+                    datasets: [{ 
+                        label: 'Number of Tasks', 
+                        data: [data.priority.High, data.priority.Medium, data.priority.Low], 
+                        backgroundColor: '#6a4eff',
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'none' },
+                        title: { display: true, text: 'Tasks by Priority' }
+                    }
+                }
+            });
+            
+            // Category Chart (Pie)
+            new Chart(document.getElementById('categoryChart'), {
+                type: 'pie',
+                data: {
+                    labels: Object.keys(data.category),
+                    datasets: [{ 
+                        data: Object.values(data.category), 
+                        backgroundColor: ['#dc3545', '#ffc107', '#17a2b8'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        title: { display: true, text: 'Tasks by Category' }
+                    }
+                }
+            });
+        })
+        .catch(error => console.error('Error loading analytics:', error));
+</script>
+{% endblock %}

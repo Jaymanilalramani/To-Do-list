@@ -1,0 +1,68 @@
+<table class="table table-striped">
+  <thead>
+    <tr>
+      <th>#</th><th>Title</th><th>Description</th><th>Priority</th><th>Category</th>
+      <th>Due Date</th><th>Tags</th><th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for todo in todos %}
+      {% with overdue=todo.due_date and todo.due_date < today and not todo.completed %}
+      <tr class="{% if overdue %}overdue{% endif %}">
+        <td>{{ forloop.counter0|add:page_obj.start_index }}</td>
+        <td>
+          {% if todo.completed %}<del>{{ todo.title }}</del>{% else %}{{ todo.title }}{% endif %}
+          <div class="small text-muted">Created: {{ todo.created_at|date:"Y-m-d H:i" }}</div>
+        </td>
+        <td>{{ todo.description|default:"—" }}</td>
+        <td>
+          {% if todo.priority == "High" %}<span class="badge badge-danger">High</span>
+          {% elif todo.priority == "Medium" %}<span class="badge badge-warning">Medium</span>
+          {% else %}<span class="badge badge-success">Low</span>{% endif %}
+        </td>
+        <td>{{ todo.category|default:"—" }}</td>
+        <td>
+          {% if todo.due_date %}
+            {% if overdue %}<span class="text-danger">{{ todo.due_date }} (Overdue)</span>
+            {% elif todo.due_date == today %}<span class="text-warning">{{ todo.due_date }} (Today)</span>
+            {% else %}<span class="text-success">{{ todo.due_date }}</span>{% endif %}
+          {% else %}<span class="text-muted">No due date</span>{% endif %}
+        </td>
+        <td>{{ todo.tags|default:"—" }}</td>
+        <td>
+          {% if not todo.completed %}
+            <a class="btn btn-sm btn-dark"
+               hx-get="{% url 'complete_todo' todo.id %}"
+               hx-target="#todo-table" hx-swap="outerHTML">Complete</a>
+          {% else %}
+            <span class="badge badge-success">Completed</span>
+          {% endif %}
+          <a class="btn btn-sm btn-secondary" href="{% url 'edit_todo' todo.id %}">Edit</a>
+          <a class="btn btn-sm btn-danger"
+             hx-get="{% url 'delete_todo' todo.id %}"
+             hx-target="#todo-table" hx-swap="outerHTML">Delete</a>
+        </td>
+      </tr>
+      {% endwith %}
+    {% empty %}
+      <tr><td colspan="8" class="text-center text-muted">No todos found.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<!-- Pagination -->
+<nav aria-label="Page nav">
+  <ul class="pagination">
+    {% if page_obj.has_previous %}
+      <li class="page-item"><a class="page-link" hx-get="?{% if request.GET %}{{ request.GET.urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}" hx-target="#todo-table" hx-swap="outerHTML">Prev</a></li>
+    {% else %}
+      <li class="page-item disabled"><span class="page-link">Prev</span></li>
+    {% endif %}
+    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+    {% if page_obj.has_next %}
+      <li class="page-item"><a class="page-link" hx-get="?{% if request.GET %}{{ request.GET.urlencode }}&{% endif %}page={{ page_obj.next_page_number }}" hx-target="#todo-table" hx-swap="outerHTML">Next</a></li>
+    {% else %}
+      <li class="page-item disabled"><span class="page-link">Next</span></li>
+    {% endif %}
+  </ul>
+</nav>

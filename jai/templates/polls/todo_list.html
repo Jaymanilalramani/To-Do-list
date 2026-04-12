@@ -1,0 +1,232 @@
+{% extends "todo/base.html" %}
+{% block title %}My Tasks{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap">
+        <h2>📋 My Tasks</h2>
+        <div>
+            <a href="{% url 'export_tasks' %}" class="btn btn-outline-primary btn-sm me-2">
+                <i class="bi bi-download"></i> Export CSV
+            </a>
+            <a href="{% url 'todo_add' %}" class="btn btn-success">
+                <i class="bi bi-plus-circle"></i> Add Task
+            </a>
+            <button id="voiceBtn" class="btn btn-outline-info btn-sm me-2">
+              <i class="bi bi-mic"></i> Voice Add
+            </button>
+        </div>
+    </div>
+
+    <!-- Progress Bar -->
+    {% with total=tasks.count completed=tasks|length %}
+        {% if total > 0 %}
+            <div class="mb-4">
+                <div class="d-flex justify-content-between small mb-1">
+                    <span>Task completion</span>
+                    <span>{{ completed|floatformat:0 }} / {{ total }}</span>
+                </div>
+                <div class="progress">
+                    <div class="progress-bar" role="progressbar" 
+                         style="width: {% widthratio completed total 100 %}%;" 
+                         aria-valuenow="{% widthratio completed total 100 %}" 
+                         aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <!-- Search & Filter Form -->
+    <form method="get" class="row g-2 mb-4">
+        <div class="col-md-4">
+            <input type="text" name="q" placeholder="Search (title, description, tags)..." class="form-control" value="{{ request.GET.q }}">
+        </div>
+        <div class="col-md-3">
+            <select name="priority" class="form-select">
+                <option value="">All Priorities</option>
+                <option value="High" {% if request.GET.priority == 'High' %}selected{% endif %}>High</option>
+                <option value="Medium" {% if request.GET.priority == 'Medium' %}selected{% endif %}>Medium</option>
+                <option value="Low" {% if request.GET.priority == 'Low' %}selected{% endif %}>Low</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="category" class="form-select">
+                <option value="">All Categories</option>
+                <option value="Work" {% if request.GET.category == 'Work' %}selected{% endif %}>Work</option>
+                <option value="Personal" {% if request.GET.category == 'Personal' %}selected{% endif %}>Personal</option>
+                <option value="Shopping" {% if request.GET.category == 'Shopping' %}selected{% endif %}>Shopping</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-secondary w-100">
+                <i class="bi bi-search"></i> Filter
+            </button>
+        </div>
+    </form>
+
+    <!-- Drag & Drop Form -->
+    <form id="order-form" method="post" action="{% url 'reorder_tasks' %}">
+        {% csrf_token %}
+        <div id="task-grid" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+            {% for task in tasks %}
+                <div class="col" data-id="{{ task.id }}">
+                    <div class="card h-100 shadow-sm {% if task.completed %}border-success bg-light{% endif %}" 
+                         data-priority="{{ task.priority }}">
+                        <div class="card-body">
+                            <h5 class="card-title {% if task.completed %}text-decoration-line-through{% endif %}">
+                                {{ task.title }}
+                            </h5>
+                            <p class="card-text">{{ task.description|truncatechars:100 }}</p>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge bg-{% if task.priority == 'High' %}danger{% elif task.priority == 'Medium' %}warning text-dark{% else %}info{% endif %}">
+                                    {{ task.priority }}
+                                </span>
+                                <span class="badge bg-secondary">{{ task.category|default:"Uncategorized" }}</span>
+                            </div>
+                            {% if task.tags %}
+                                <div><small class="text-muted">🏷️ Tags: {{ task.tags }}</small></div>
+                            {% endif %}
+                            <div class="d-flex justify-content-between align-items-center mt-2">
+                                <small class="text-muted due-date" data-date="{{ task.due_date|date:'Y-m-d' }}">
+                                    Due: {{ task.due_date|date:"M d, Y" }}
+                                </small>
+                            </div>
+                            {% if task.due_date < today and not task.completed %}
+                                <div class="text-danger small mt-2">⚠️ Overdue</div>
+                            {% endif %}
+                        </div>
+                        <div class="card-footer bg-transparent d-flex justify-content-between">
+                            <div>
+                                <a href="{% url 'toggle_complete' task.id %}" class="btn btn-sm btn-outline-success">
+                                    {% if task.completed %}Undo{% else %}Done{% endif %}
+                                </a>
+                                <a href="{% url 'todo_edit' task.id %}" class="btn btn-sm btn-outline-warning">Edit</a>
+                            </div>
+                            <a href="{% url 'todo_delete' task.id %}" class="btn btn-sm btn-outline-danger"
+                               onclick="return confirm('Delete this task?');">Delete</a>
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <div class="col-12 text-center py-5">
+                    <p>No tasks yet. <a href="{% url 'todo_add' %}">Add your first task!</a></p>
+                </div>
+            {% endfor %}
+        </div>
+        <input type="hidden" name="task_order" id="task-order">
+    </form>
+</div>
+
+<!-- Floating Action Button -->
+<a href="{% url 'todo_add' %}" class="fab" title="Add New Task">
+    <i class="bi bi-plus-lg"></i>
+</a>
+
+<!-- Drag & Drop Script + Due Date Notifications -->
+<script>
+    // Drag & Drop
+    const grid = document.getElementById('task-grid');
+    if (grid) {
+        new Sortable(grid, {
+            animation: 300,
+            handle: '.card',  // drag from anywhere on card
+            onEnd: function() {
+                let order = [];
+                document.querySelectorAll('#task-grid .col').forEach(el => {
+                    order.push(el.getAttribute('data-id'));
+                });
+                document.getElementById('task-order').value = order.join(',');
+                document.getElementById('order-form').submit();
+            }
+        });
+    }
+
+    // Due Date Browser Notification
+    function checkDueDates() {
+        const today = new Date().toISOString().slice(0,10);
+        document.querySelectorAll('.card').forEach(card => {
+            const dueElem = card.querySelector('.due-date');
+            if (!dueElem) return;
+            const dueDate = dueElem.getAttribute('data-date');
+            if (dueDate && dueDate < today && !card.querySelector('.text-danger')) {
+                const title = card.querySelector('.card-title').innerText;
+                if (Notification.permission === "granted") {
+                    new Notification("⚠️ Task Overdue", { body: `"${title}" is overdue!`, icon: "/static/favicon.ico" });
+                }
+            }
+        });
+    }
+    if (Notification.permission !== "granted") Notification.requestPermission();
+    checkDueDates();
+
+    // Voice Input
+ const voiceBtn = document.getElementById('voiceBtn');
+    if (voiceBtn) {
+        voiceBtn.addEventListener('click', function() {
+            // Check browser support
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                alert('Your browser does not support voice input. Please use Chrome, Edge, or Safari.');
+                return;
+            }
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+            
+            // Show that listening has started
+            voiceBtn.innerHTML = '<i class="bi bi-mic-mute"></i> Listening...';
+            voiceBtn.disabled = true;
+            
+            recognition.start();
+            
+            recognition.onresult = function(event) {
+                const spokenText = event.results[0][0].transcript;
+                console.log('Heard:', spokenText);
+                
+                // Send to server
+                fetch('/polls/voice-add/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                    },
+                    body: JSON.stringify({ text: spokenText })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'ok') {
+                        window.location.reload();
+                    } else {
+                        alert('Error: ' + data.message);
+                    }
+                })
+                .catch(err => {
+                    console.error('Fetch error:', err);
+                    alert('Network error. Please try again.');
+                })
+                .finally(() => {
+                    voiceBtn.innerHTML = '<i class="bi bi-mic"></i> Voice Add';
+                    voiceBtn.disabled = false;
+                });
+            };
+            
+            recognition.onerror = function(event) {
+                console.error('Speech recognition error:', event.error);
+                alert('Voice error: ' + event.error + '. Please try again.');
+                voiceBtn.innerHTML = '<i class="bi bi-mic"></i> Voice Add';
+                voiceBtn.disabled = false;
+            };
+            
+            recognition.onend = function() {
+                // Ensure button is reset if recognition ends without result
+                if (voiceBtn.disabled) {
+                    voiceBtn.innerHTML = '<i class="bi bi-mic"></i> Voice Add';
+                    voiceBtn.disabled = false;
+                }
+            };
+        });
+    } else {
+        console.error("Voice button not found!");
+    }
+</script>
+{% endblock %}
