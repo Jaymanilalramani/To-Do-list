@@ -6,13 +6,15 @@ from django.contrib import messages
 from django.db.models import Q
 from datetime import date, timedelta
 from django.http import HttpResponse, JsonResponse
-from django.views.decorators.csrf import csrf_exempt
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 import csv
 import json
 from .models import Todo, Subtask
 from .forms import TodoForm
 from .utils import smart_parse_due_date
+
+MAX_BATCH_SIZE = 1000
 
 # ---------------------------
 # Auth: Signup
@@ -88,6 +90,7 @@ def todo_edit(request, pk):
     return render(request, "polls/todo_form.html", {"form": form, "title": "Edit Task"})
 
 @login_required
+@require_POST
 def todo_delete(request, pk):
     todo = get_object_or_404(Todo, pk=pk, user=request.user)
     todo.delete()
@@ -95,6 +98,7 @@ def todo_delete(request, pk):
     return redirect("todo_list")
 
 @login_required
+@require_POST
 def toggle_complete(request, pk):
     todo = get_object_or_404(Todo, pk=pk, user=request.user)
     todo.completed = not todo.completed
@@ -104,10 +108,16 @@ def toggle_complete(request, pk):
     return redirect("todo_list")
 
 @login_required
+@require_POST
 def toggle_theme(request):
     current = request.session.get('theme', 'light')
     request.session['theme'] = 'dark' if current == 'light' else 'light'
-    return redirect(request.META.get('HTTP_REFERER', 'todo_list'))
+    referer = request.META.get('HTTP_REFERER', '')
+    if referer and url_has_allowed_host_and_scheme(
+        referer, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(referer)
+    return redirect('todo_list')
 
 # ---------------------------
 # Drag & Drop Reorder
@@ -115,7 +125,12 @@ def toggle_theme(request):
 @login_required
 @require_POST
 def reorder_tasks(request):
-    order_ids = request.POST.get('task_order', '').split(',')
+    order_ids = []
+    for raw_id in request.POST.get('task_order', '').split(',')[:MAX_BATCH_SIZE]:
+        try:
+            order_ids.append(int(raw_id))
+        except ValueError:
+            continue
     for idx, tid in enumerate(order_ids):
         Todo.objects.filter(id=tid, user=request.user).update(order=idx)
     messages.success(request, 'Task order saved!')
@@ -138,19 +153,25 @@ def export_tasks(request):
 # ---------------------------
 # Voice Add (Feature #6)
 # ---------------------------
-@csrf_exempt
 @login_required
+@require_POST
 def voice_add(request):
-    if request.method == 'POST':
+    try:
         data = json.loads(request.body)
-        text = data.get('text', '')
-        due_date = smart_parse_due_date(text)
-        todo = Todo(user=request.user, title=text[:200])
-        if due_date:
-            todo.due_date = due_date
-        todo.save()
-        return JsonResponse({'status': 'ok'})
-    return JsonResponse({'status': 'error', 'message': 'Invalid request'})
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({'status': 'error', 'message': 'Invalid JSON body'}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({'status': 'error', 'message': 'Invalid JSON body'}, status=400)
+    text = data.get('text')
+    if not isinstance(text, str) or not text.strip():
+        return JsonResponse({'status': 'error', 'message': 'A non-empty "text" field is required'}, status=400)
+    text = text.strip()[:200]
+    todo = Todo(user=request.user, title=text)
+    due_date = smart_parse_due_date(text)
+    if due_date:
+        todo.due_date = due_date
+    todo.save()
+    return JsonResponse({'status': 'ok'})
 
 # ---------------------------
 # Batch Operations (Feature #7)
@@ -159,7 +180,12 @@ def voice_add(request):
 @require_POST
 def batch_action(request):
     action = request.POST.get('action')
-    task_ids = request.POST.getlist('task_ids')
+    task_ids = []
+    for raw_id in request.POST.getlist('task_ids')[:MAX_BATCH_SIZE]:
+        try:
+            task_ids.append(int(raw_id))
+        except ValueError:
+            continue
     if not task_ids:
         messages.warning(request, 'No tasks selected.')
         return redirect('todo_list')

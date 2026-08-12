@@ -44,9 +44,13 @@ A feature‑rich, production‑ready task management application built with Djan
    venv\Scripts\activate      # Windows
 3.  Install dependencies
      pip install -r requirements.txt
-4.  Set up the database
+4.  Configure environment variables
+     cp .env.example .env
+     # edit .env: set DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS, email credentials
+     # DEBUG defaults to False; set DJANGO_DEBUG=True only for local development
+5.  Set up the database
      python manage.py migrate
-5.  Run the development server
+6.  Run the development server
     python manage.py runserver
 
  🙏 Acknowledgements

@@ -1,0 +1,2 @@
+# Django 5.2 LTS — 5.1 is end-of-life and no longer receives security fixes.
+Django==5.2.17

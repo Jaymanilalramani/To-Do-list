@@ -39,14 +39,20 @@
             <div class="ms-auto">
                 {% if user.is_authenticated %}
                     <span class="navbar-text me-3 text-white">Hello, {{ user.username }}</span>
-                    <a href="{% url 'logout' %}" class="btn btn-outline-light btn-sm me-2">Logout</a>
+                    <form method="post" action="{% url 'logout' %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-light btn-sm me-2">Logout</button>
+                    </form>
                 {% else %}
                     <a href="{% url 'login' %}" class="btn btn-outline-light btn-sm me-2">Login</a>
                     <a href="{% url 'signup' %}" class="btn btn-outline-light btn-sm">Signup</a>
                 {% endif %}
-                <a href="{% url 'toggle_theme' %}" class="btn btn-outline-light btn-sm me-2">
-                    <i class="bi {% if request.session.theme == 'dark' %}bi-sun-fill{% else %}bi-moon-fill{% endif %}"></i>
-                </a>
+                <form method="post" action="{% url 'toggle_theme' %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-light btn-sm me-2">
+                        <i class="bi {% if request.session.theme == 'dark' %}bi-sun-fill{% else %}bi-moon-fill{% endif %}"></i>
+                    </button>
+                </form>
                 <a href="{% url 'analytics' %}" class="btn btn-outline-light btn-sm">Analytics</a>
             </div>
         </div>
