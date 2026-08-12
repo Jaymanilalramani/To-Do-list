@@ -1,0 +1,11 @@
+{% comment %}
+Select filter that keeps the currently active value selected.
+Expects: name (GET parameter), selected (active value), empty_label,
+choices (iterable of value/label pairs).
+{% endcomment %}
+<select name="{{ name }}" class="form-select">
+    <option value="">{{ empty_label }}</option>
+    {% for value, label in choices %}
+        <option value="{{ value }}" {% if selected == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+</select>
