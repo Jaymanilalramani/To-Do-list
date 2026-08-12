@@ -3,6 +3,7 @@
 {% block content %}
 <div class="container">
     <h2 class="mb-4">📅 Task Calendar</h2>
+    <div id="calendarError" class="alert alert-danger d-none" role="alert"></div>
     <div id="calendar"></div>
 </div>
 <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet">
@@ -13,6 +14,12 @@
         var calendar = new FullCalendar.Calendar(calendarEl, {
             initialView: 'dayGridMonth',
             events: '/polls/calendar/data/',
+            eventSourceFailure: function(error) {
+                console.error('Error loading calendar events:', error);
+                var banner = document.getElementById('calendarError');
+                banner.textContent = 'Could not load your tasks. Please reload the page.';
+                banner.classList.remove('d-none');
+            },
             eventClick: function(info) {
                 window.location.href = info.event.url;
             }

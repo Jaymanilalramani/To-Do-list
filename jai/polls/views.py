@@ -6,13 +6,15 @@ from django.contrib import messages
 from django.db.models import Q
 from datetime import date, timedelta
 from django.http import HttpResponse, JsonResponse
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 import csv
 import json
+import logging
 from .models import Todo, Subtask
 from .forms import TodoForm
 from .utils import smart_parse_due_date
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------
 # Auth: Signup
@@ -27,6 +29,7 @@ def signup(request):
             login(request, user)
             messages.success(request, 'Account created successfully!')
             return redirect("todo_list")
+        messages.error(request, 'Could not create the account. Please fix the errors below.')
     else:
         form = UserCreationForm()
     return render(request, "registration/signup.html", {"form": form})
@@ -70,6 +73,7 @@ def todo_add(request):
             todo.save()
             messages.success(request, 'Task added!')
             return redirect("todo_list")
+        messages.error(request, 'Task could not be added. Please fix the errors below.')
     else:
         form = TodoForm()
     return render(request, "polls/todo_form.html", {"form": form, "title": "Add Task"})
@@ -83,6 +87,7 @@ def todo_edit(request, pk):
             form.save()
             messages.success(request, 'Task updated!')
             return redirect("todo_list")
+        messages.error(request, 'Task could not be updated. Please fix the errors below.')
     else:
         form = TodoForm(instance=todo)
     return render(request, "polls/todo_form.html", {"form": form, "title": "Edit Task"})
@@ -115,10 +120,26 @@ def toggle_theme(request):
 @login_required
 @require_POST
 def reorder_tasks(request):
-    order_ids = request.POST.get('task_order', '').split(',')
+    raw_ids = [part for part in request.POST.get('task_order', '').split(',') if part.strip()]
+    if not raw_ids:
+        messages.warning(request, 'No task order was submitted.')
+        return redirect('todo_list')
+    try:
+        order_ids = [int(part) for part in raw_ids]
+    except ValueError:
+        logger.warning("Rejected reorder with non-numeric task ids for user %s: %r", request.user.pk, raw_ids)
+        messages.error(request, 'Task order could not be saved because the submitted data was invalid.')
+        return redirect('todo_list')
+    updated = 0
     for idx, tid in enumerate(order_ids):
-        Todo.objects.filter(id=tid, user=request.user).update(order=idx)
-    messages.success(request, 'Task order saved!')
+        updated += Todo.objects.filter(id=tid, user=request.user).update(order=idx)
+    if updated != len(order_ids):
+        logger.warning(
+            "Reorder for user %s updated %s of %s tasks", request.user.pk, updated, len(order_ids)
+        )
+        messages.warning(request, 'Some tasks could not be reordered. Please reload the page.')
+    else:
+        messages.success(request, 'Task order saved!')
     return redirect('todo_list')
 
 # ---------------------------
@@ -138,19 +159,22 @@ def export_tasks(request):
 # ---------------------------
 # Voice Add (Feature #6)
 # ---------------------------
-@csrf_exempt
 @login_required
+@require_POST
 def voice_add(request):
-    if request.method == 'POST':
+    try:
         data = json.loads(request.body)
-        text = data.get('text', '')
-        due_date = smart_parse_due_date(text)
-        todo = Todo(user=request.user, title=text[:200])
-        if due_date:
-            todo.due_date = due_date
-        todo.save()
-        return JsonResponse({'status': 'ok'})
-    return JsonResponse({'status': 'error', 'message': 'Invalid request'})
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        logger.warning("voice_add received a malformed JSON body from user %s", request.user.pk)
+        return JsonResponse({'status': 'error', 'message': 'Malformed JSON body.'}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({'status': 'error', 'message': 'Expected a JSON object.'}, status=400)
+    text = (data.get('text') or '').strip()
+    if not text:
+        return JsonResponse({'status': 'error', 'message': 'No task text was recognised.'}, status=400)
+    todo = Todo(user=request.user, title=text[:200], due_date=smart_parse_due_date(text))
+    todo.save()
+    return JsonResponse({'status': 'ok', 'id': todo.id})
 
 # ---------------------------
 # Batch Operations (Feature #7)
@@ -159,9 +183,15 @@ def voice_add(request):
 @require_POST
 def batch_action(request):
     action = request.POST.get('action')
-    task_ids = request.POST.getlist('task_ids')
-    if not task_ids:
+    raw_ids = request.POST.getlist('task_ids')
+    if not raw_ids:
         messages.warning(request, 'No tasks selected.')
+        return redirect('todo_list')
+    try:
+        task_ids = [int(tid) for tid in raw_ids]
+    except ValueError:
+        logger.warning("Rejected batch %r with non-numeric task ids for user %s: %r", action, request.user.pk, raw_ids)
+        messages.error(request, 'The selected tasks could not be processed because the submitted data was invalid.')
         return redirect('todo_list')
     if action == 'delete':
         Todo.objects.filter(id__in=task_ids, user=request.user).delete()
@@ -172,6 +202,9 @@ def batch_action(request):
     elif action == 'incomplete':
         Todo.objects.filter(id__in=task_ids, user=request.user, completed=True).update(completed=False)
         messages.success(request, f'{len(task_ids)} task(s) marked incomplete.')
+    else:
+        logger.warning("Unknown batch action %r requested by user %s", action, request.user.pk)
+        messages.error(request, 'Unknown bulk action requested. Nothing was changed.')
     return redirect('todo_list')
 
 # ---------------------------

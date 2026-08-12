@@ -1,8 +1,13 @@
 # polls/utils.py
 from datetime import date, timedelta
+import logging
 import re
 
+logger = logging.getLogger(__name__)
+
 def smart_parse_due_date(text):
+    if not isinstance(text, str):
+        return None
     text = text.lower()
     today = date.today()
     if 'today' in text:
@@ -17,5 +22,9 @@ def smart_parse_due_date(text):
             return today + timedelta(days=days_ahead)
     match = re.search(r'in (\d+) days?', text)
     if match:
-        return today + timedelta(days=int(match.group(1)))
+        try:
+            return today + timedelta(days=int(match.group(1)))
+        except (OverflowError, OSError):
+            logger.warning("Ignoring out-of-range relative due date in %r", text)
+            return None
     return None
