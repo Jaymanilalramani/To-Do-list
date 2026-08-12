@@ -1,0 +1,8 @@
+[run]
+source = polls
+omit =
+    polls/migrations/*
+    polls/tests/*
+
+[report]
+show_missing = True
