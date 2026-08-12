@@ -16,7 +16,7 @@ class Command(BaseCommand):
                 send_mail(
                     subject=f'Reminder: Task "{task.title}" due tomorrow',
                     message=f'Your task "{task.title}" is due tomorrow ({task.due_date}).\n\nDescription: {task.description}\nPriority: {task.priority}',
-                    from_email='noreply@todoapp.com',
+                    from_email=None,
                     recipient_list=[user.email],
                     fail_silently=False,
                 )

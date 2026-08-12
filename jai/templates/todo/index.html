@@ -68,7 +68,10 @@
       {% if request.user.is_authenticated %}
         <a class="btn btn-outline-secondary btn-sm" href="{% url 'export_csv' %}">Export CSV</a>
         <a class="btn btn-outline-secondary btn-sm" href="{% url 'import_csv' %}">Import CSV</a>
-        <a class="btn btn-outline-danger btn-sm" href="{% url 'logout' %}">Logout</a>
+        <form method="post" action="{% url 'logout' %}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger btn-sm">Logout</button>
+        </form>
       {% else %}
         <a class="btn btn-outline-primary btn-sm" href="{% url 'login' %}">Login</a>
         <a class="btn btn-outline-success btn-sm" href="{% url 'signup' %}">Sign up</a>

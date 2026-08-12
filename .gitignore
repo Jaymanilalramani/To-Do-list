@@ -1,1 +1,22 @@
 jai/venv/
+venv/
+env/
+.venv/
+.devinvenv/
+
+__pycache__/
+*.py[cod]
+
+# Local database (contains user data and password hashes)
+*.sqlite3
+db.sqlite3
+
+# Secrets / local config
+.env
+*.env
+!.env.example
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store

@@ -96,13 +96,15 @@
                         </div>
                         <div class="card-footer bg-transparent d-flex justify-content-between">
                             <div>
-                                <a href="{% url 'toggle_complete' task.id %}" class="btn btn-sm btn-outline-success">
+                                <button type="submit" formaction="{% url 'toggle_complete' task.id %}" formmethod="post"
+                                        class="btn btn-sm btn-outline-success">
                                     {% if task.completed %}Undo{% else %}Done{% endif %}
-                                </a>
+                                </button>
                                 <a href="{% url 'todo_edit' task.id %}" class="btn btn-sm btn-outline-warning">Edit</a>
                             </div>
-                            <a href="{% url 'todo_delete' task.id %}" class="btn btn-sm btn-outline-danger"
-                               onclick="return confirm('Delete this task?');">Delete</a>
+                            <button type="submit" formaction="{% url 'todo_delete' task.id %}" formmethod="post"
+                                    class="btn btn-sm btn-outline-danger"
+                                    onclick="return confirm('Delete this task?');">Delete</button>
                         </div>
                     </div>
                 </div>
