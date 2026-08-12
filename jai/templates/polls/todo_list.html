@@ -192,12 +192,15 @@
                     },
                     body: JSON.stringify({ text: spokenText })
                 })
-                .then(response => response.json())
+                .then(response => response.json().catch(() => ({
+                    status: 'error',
+                    message: 'Server returned an unexpected response (status ' + response.status + ').'
+                })))
                 .then(data => {
                     if (data.status === 'ok') {
                         window.location.reload();
                     } else {
-                        alert('Error: ' + data.message);
+                        alert('Error: ' + (data.message || 'Could not add the task.'));
                     }
                 })
                 .catch(err => {
